@@ -1,0 +1,1084 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>EvalCBT — Instrumentos de Evaluación</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet">
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<style>
+:root {
+  --bg: #F4F1EB;
+  --surface: #FDFCFA;
+  --surface2: #EFECEA;
+  --ink: #35466d;
+  --ink2: #5C5852;
+  --ink3: #9A958F;
+  --accent: #b06b00;
+  --accent2: #c2c1c3;
+  --green: #3c792a;
+  --blue: #1D4E89;
+  --border: rgba(26, 15, 112, 0.1);
+  --radius: 12px;
+  --radius-sm: 6px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--ink);min-height:100vh;font-size:15px;line-height:1.6}
+h1,h2,h3,h4{font-family:'Syne',sans-serif;line-height:1.2}
+
+/* Layout */
+#app{min-height:100vh;display:flex;flex-direction:column}
+.screen{display:none;flex:1;flex-direction:column}
+.screen.active{display:flex}
+
+/* Header */
+.header{background:var(--ink);color:#fff;padding:1rem 1.5rem;display:flex;align-items:center;justify-content:space-between}
+.header-logo{font-family:'Syne',sans-serif;font-size:1.1rem;font-weight:800;letter-spacing:-0.02em}
+.header-logo span{color:var(--accent2)}
+.header-sub{font-size:0.75rem;opacity:0.5;margin-top:2px}
+
+/* Hero / Login */
+.hero{flex:1;display:flex;align-items:center;justify-content:center;padding:2rem;background:var(--bg)}
+.login-card{background:var(--surface);border:1px solid var(--border);border-radius:20px;padding:2.5rem;max-width:440px;width:100%;box-shadow:0 4px 40px rgba(0,0,0,0.06)}
+.login-tabs{display:flex;gap:4px;background:var(--surface2);border-radius:var(--radius-sm);padding:4px;margin-bottom:1.5rem}
+.tab-btn{flex:1;padding:0.5rem;border:none;background:transparent;border-radius:4px;font-family:'DM Sans',sans-serif;font-size:0.85rem;cursor:pointer;font-weight:500;color:var(--ink2);transition:all .2s}
+.tab-btn.active{background:var(--surface);color:var(--ink);box-shadow:0 1px 4px rgba(0,0,0,0.1)}
+.login-title{font-size:1.5rem;font-weight:700;margin-bottom:0.25rem}
+.login-subtitle{color:var(--ink2);font-size:0.85rem;margin-bottom:1.5rem}
+
+/* Form elements */
+label{display:block;font-size:0.8rem;font-weight:500;color:var(--ink2);margin-bottom:4px;text-transform:uppercase;letter-spacing:0.05em}
+input,select,textarea{width:100%;padding:0.7rem 0.9rem;border:1px solid var(--border);border-radius:var(--radius-sm);font-family:'DM Sans',sans-serif;font-size:0.95rem;background:var(--surface);color:var(--ink);outline:none;transition:border .2s}
+input:focus,select:focus,textarea:focus{border-color:var(--accent)}
+textarea{resize:vertical;min-height:80px}
+.form-group{margin-bottom:1rem}
+.form-row{display:grid;grid-template-columns:1fr 1fr;gap:0.75rem}
+
+/* Buttons */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:0.65rem 1.25rem;border:none;border-radius:var(--radius-sm);font-family:'DM Sans',sans-serif;font-size:0.9rem;font-weight:500;cursor:pointer;transition:all .2s;text-decoration:none}
+.btn-primary{background:var(--ink);color:#fff}
+.btn-primary:hover{background:#333}
+.btn-accent{background:var(--accent);color:#fff}
+.btn-accent:hover{background:#a83a20}
+.btn-outline{background:transparent;border:1px solid var(--border);color:var(--ink)}
+.btn-outline:hover{background:var(--surface2)}
+.btn-green{background:var(--green);color:#fff}
+.btn-green:hover{background:#236040}
+.btn-sm{padding:0.4rem 0.85rem;font-size:0.82rem}
+.btn-full{width:100%}
+.btn-icon{width:32px;height:32px;padding:0;border-radius:50%}
+
+/* Content areas */
+.content{flex:1;padding:1.5rem;overflow-y:auto;max-width:900px;width:100%;margin:0 auto}
+.content-wide{max-width:1100px}
+.section-title{font-size:1.3rem;font-weight:700;margin-bottom:0.25rem}
+.section-sub{color:var(--ink2);font-size:0.85rem;margin-bottom:1.5rem}
+
+/* Cards */
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:1.25rem}
+.card+.card{margin-top:0.75rem}
+.card-title{font-size:1rem;font-weight:700;margin-bottom:0.5rem}
+
+/* Instrument type selector */
+.type-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:0.75rem;margin-bottom:1.5rem}
+.type-card{background:var(--surface);border:2px solid var(--border);border-radius:var(--radius);padding:1.25rem;cursor:pointer;transition:all .2s;text-align:center}
+.type-card:hover{border-color:var(--accent);background:#FFF8F6}
+.type-card.selected{border-color:var(--accent);background:#FFF8F6}
+.type-card .type-icon{font-size:2rem;margin-bottom:0.5rem}
+.type-card .type-name{font-family:'Syne',sans-serif;font-weight:700;font-size:0.9rem}
+.type-card .type-desc{font-size:0.75rem;color:var(--ink2);margin-top:4px}
+
+/* Instrument builder */
+.builder-toolbar{display:flex;gap:0.5rem;flex-wrap:wrap;margin-bottom:1rem;align-items:center}
+.criteria-list{margin-bottom:1rem}
+.criteria-item{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-sm);padding:1rem;margin-bottom:0.5rem}
+.criteria-header{display:flex;align-items:center;gap:0.5rem;margin-bottom:0.5rem}
+.criteria-num{background:var(--accent);color:#fff;border-radius:50%;width:22px;height:22px;display:inline-flex;align-items:center;justify-content:center;font-size:0.72rem;font-weight:700;flex-shrink:0}
+.levels-row{display:flex;gap:0.5rem;flex-wrap:wrap;margin-top:0.5rem}
+.level-cell{flex:1;min-width:120px}
+.level-cell input{font-size:0.82rem;padding:0.45rem 0.65rem}
+.remove-btn{background:transparent;border:none;color:var(--ink3);cursor:pointer;padding:4px;border-radius:4px;font-size:1.1rem;line-height:1}
+.remove-btn:hover{color:var(--accent);background:#FFF0EE}
+
+/* Session info / share */
+.session-box{background:var(--ink);color:#fff;border-radius:var(--radius);padding:1.5rem;margin:1rem 0}
+.session-code{font-family:'Syne',sans-serif;font-size:2.5rem;font-weight:800;letter-spacing:0.1em;color:var(--accent2)}
+.session-url{font-size:0.78rem;opacity:0.6;word-break:break-all;margin-top:0.25rem}
+
+/* Evaluation instrument display */
+.eval-header{background:var(--ink);color:#fff;padding:1.5rem;border-radius:var(--radius) var(--radius) 0 0}
+.eval-title{font-family:'Syne',sans-serif;font-size:1.3rem;font-weight:800}
+.eval-meta{font-size:0.8rem;opacity:0.6;margin-top:4px}
+.rubrica-table{width:100%;border-collapse:collapse;margin-top:1rem}
+.rubrica-table th{background:var(--surface2);padding:0.65rem 0.75rem;text-align:left;font-size:0.78rem;font-weight:600;text-transform:uppercase;letter-spacing:0.05em;border:1px solid var(--border)}
+.rubrica-table td{padding:0.65rem 0.75rem;border:1px solid var(--border);font-size:0.88rem;vertical-align:top}
+.rubrica-table .criteria-col{font-weight:600;background:var(--surface);width:22%}
+.level-cell-eval{cursor:pointer;border-radius:4px;transition:all .2s;text-align:center;padding:0.6rem!important}
+.level-cell-eval:hover{background:#FFF0EE}
+.level-cell-eval.selected{background:var(--accent)!important;color:#fff;font-weight:600}
+.checklist-item{display:flex;align-items:center;gap:0.75rem;padding:0.75rem;border:1px solid var(--border);border-radius:var(--radius-sm);margin-bottom:0.4rem;background:var(--surface);cursor:pointer;transition:all .2s}
+.checklist-item:hover{background:#FFF0EE}
+.check-options{display:flex;gap:4px;margin-left:auto}
+.check-opt{padding:0.3rem 0.7rem;border:1px solid var(--border);border-radius:4px;font-size:0.78rem;cursor:pointer;transition:all .2s}
+.check-opt:hover{border-color:var(--accent)}
+.check-opt.sel-si{background:var(--green);color:#fff;border-color:var(--green)}
+.check-opt.sel-regular{background:var(--accent2);color:#1A1816;border-color:var(--accent2)}
+.check-opt.sel-no{background:var(--accent);color:#fff;border-color:var(--accent)}
+.escala-item{display:flex;align-items:center;gap:0.75rem;padding:0.75rem;border:1px solid var(--border);border-radius:var(--radius-sm);margin-bottom:0.4rem;background:var(--surface)}
+.escala-levels{display:flex;gap:4px;margin-left:auto;flex-wrap:wrap}
+.escala-opt{padding:0.3rem 0.75rem;border:1px solid var(--border);border-radius:4px;font-size:0.78rem;cursor:pointer;transition:all .2s}
+.escala-opt:hover{border-color:var(--accent)}
+.escala-opt.selected{background:var(--accent);color:#fff;border-color:var(--accent)}
+
+/* Results table */
+.results-table{width:100%;border-collapse:collapse;font-size:0.83rem}
+.results-table th{background:var(--ink);color:#fff;padding:0.6rem 0.75rem;text-align:left}
+.results-table td{padding:0.55rem 0.75rem;border-bottom:1px solid var(--border)}
+.results-table tr:hover td{background:var(--surface2)}
+.badge{display:inline-block;padding:2px 8px;border-radius:20px;font-size:0.72rem;font-weight:600}
+.badge-green{background:#D4EDDA;color:#155724}
+.badge-amber{background:#FFF3CD;color:#856404}
+.badge-red{background:#F8D7DA;color:#721C24}
+
+/* Nav bottom */
+.bottom-nav{background:var(--surface);border-top:1px solid var(--border);display:flex;justify-content:center;gap:0.5rem;padding:0.75rem}
+
+/* Misc */
+.divider{border:none;border-top:1px solid var(--border);margin:1rem 0}
+.text-sm{font-size:0.82rem;color:var(--ink2)}
+.text-xs{font-size:0.75rem;color:var(--ink3)}
+.mt-1{margin-top:0.5rem}.mt-2{margin-top:1rem}.mt-3{margin-top:1.5rem}
+.mb-1{margin-bottom:0.5rem}.mb-2{margin-bottom:1rem}
+.flex{display:flex}.gap-1{gap:0.5rem}.gap-2{gap:1rem}
+.items-center{align-items:center}.justify-between{justify-content:space-between}
+.flex-wrap{flex-wrap:wrap}
+.hidden{display:none!important}
+.loading{text-align:center;padding:2rem;color:var(--ink2);font-size:0.9rem}
+.toast{position:fixed;bottom:1.5rem;right:1.5rem;background:var(--ink);color:#fff;padding:0.75rem 1.25rem;border-radius:var(--radius-sm);font-size:0.85rem;z-index:999;transform:translateY(100px);transition:transform .3s;opacity:0}
+.toast.show{transform:translateY(0);opacity:1}
+.error-msg{color:var(--accent);font-size:0.82rem;margin-top:4px}
+.step-indicator{display:flex;gap:0.25rem;margin-bottom:1.5rem}
+.step{height:4px;border-radius:2px;flex:1;background:var(--surface2)}
+.step.done{background:var(--accent)}
+.step.active{background:var(--accent2)}
+.import-zone{border:2px dashed var(--border);border-radius:var(--radius);padding:2rem;text-align:center;cursor:pointer;transition:all .2s}
+.import-zone:hover{border-color:var(--accent);background:#FFF8F6}
+@media(max-width:600px){
+  .type-grid{grid-template-columns:1fr}
+  .form-row{grid-template-columns:1fr}
+  .session-code{font-size:2rem}
+}
+</style>
+</head>
+<body>
+<div id="app">
+
+<!-- ===== PANTALLA: HOME / LOGIN ===== -->
+<div id="screen-home" class="screen active">
+  <div class="header">
+    <div>
+      <div class="header-logo">Eval<span>CBT</span></div>
+      <div class="header-sub">Instrumentos de Evaluación</div>
+    </div>
+  </div>
+  <div class="hero">
+    <div class="login-card">
+      <div class="login-tabs">
+        <button class="tab-btn active" onclick="switchLoginTab('alumno')">Alumno</button>
+        <button class="tab-btn" onclick="switchLoginTab('docente')">Docente</button>
+      </div>
+
+      <!-- Tab Alumno -->
+      <div id="login-alumno">
+        <h2 class="login-title">Ingresar a sesión</h2>
+        <p class="login-subtitle">Ingresa el código que te proporcionó tu docente</p>
+        <div class="form-group">
+          <label>Código de sesión</label>
+          <input type="text" id="input-codigo-alumno" placeholder="Ej. ABC123" maxlength="8" style="text-transform:uppercase;font-size:1.3rem;letter-spacing:0.1em;text-align:center">
+        </div>
+        <div id="err-alumno" class="error-msg hidden"></div>
+        <button class="btn btn-accent btn-full mt-2" onclick="alumnoIngresarSesion()">Entrar a la sesión →</button>
+      </div>
+
+      <!-- Tab Docente -->
+      <div id="login-docente" class="hidden">
+        <h2 class="login-title">Panel docente</h2>
+        <p class="login-subtitle">Crea una nueva sesión de evaluación o revisa resultados</p>
+        <div class="form-group">
+          <label>Contraseña docente</label>
+          <input type="password" id="input-pass-docente" placeholder="••••••••">
+          <!--<p class="text-xs mt-1">Contraseña predeterminada: <strong>cbt2024</strong></p>-->
+        </div>
+        <div id="err-docente" class="error-msg hidden"></div>
+        <button class="btn btn-primary btn-full mt-2" onclick="docenteLogin()">Acceder como docente →</button>
+        <hr class="divider">
+        <p class="text-sm" style="text-align:center;margin-bottom:0.75rem">¿Ya tienes un código de sesión?</p>
+        <div class="form-group">
+          <label>Código de sesión existente</label>
+          <input type="text" id="input-codigo-docente" placeholder="Ej. ABC123" maxlength="8" style="text-transform:uppercase">
+        </div>
+        <button class="btn btn-outline btn-full" onclick="docenteVerSesion()">Ver resultados de sesión →</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== PANTALLA: DOCENTE - CREAR SESIÓN ===== -->
+<div id="screen-docente" class="screen">
+  <div class="header">
+    <div>
+      <div class="header-logo">Eval<span>CBT</span> — Docente</div>
+    </div>
+    <button class="btn btn-outline btn-sm" style="color:#fff;border-color:rgba(255,255,255,0.2)" onclick="goHome()">Salir</button>
+  </div>
+  <div class="content">
+    <h2 class="section-title">Nueva sesión de evaluación</h2>
+    <p class="section-sub">Configura los detalles de tu instrumento</p>
+
+    <!-- Paso 1: Info general -->
+    <div id="paso1" class="card mb-2">
+      <div class="card-title">1. Información de la sesión</div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Nombre del docente</label>
+          <input type="text" id="d-nombre-docente" placeholder="Tu nombre completo">
+        </div>
+        <div class="form-group">
+          <label>Materia / Asignatura</label>
+          <input type="text" id="d-materia" placeholder="Ej. Matemáticas II">
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Nombre del instrumento</label>
+          <input type="text" id="d-nombre-instrumento" placeholder="Ej. Proyecto final">
+        </div>
+        <div class="form-group">
+          <label>Modalidad de evaluación</label>
+          <select id="d-modalidad">
+            <option value="coevaluacion">Coevaluación (alumno evalúa a otro)</option>
+            <option value="autoevaluacion">Autoevaluación (alumno se evalúa)</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <!-- Paso 2: Tipo de instrumento -->
+    <div id="paso2" class="card mb-2">
+      <div class="card-title">2. Tipo de instrumento</div>
+      <div class="type-grid">
+        <div class="type-card" id="type-rubrica" onclick="selectType('rubrica')">
+          <div class="type-icon">📊</div>
+          <div class="type-name">Rúbrica</div>
+          <div class="type-desc">Criterios con niveles de logro y descriptores</div>
+        </div>
+        <div class="type-card" id="type-escala" onclick="selectType('escala')">
+          <div class="type-icon">📏</div>
+          <div class="type-name">Escala estimativa</div>
+          <div class="type-desc">Criterios con niveles, sin descriptores</div>
+        </div>
+        <div class="type-card" id="type-lista" onclick="selectType('lista')">
+          <div class="type-icon">✅</div>
+          <div class="type-name">Lista de cotejo</div>
+          <div class="type-desc">Criterios con opciones Sí / Regular / No</div>
+        </div>
+      </div>
+
+      <!-- Import desde Excel -->
+      <div class="flex gap-1 items-center mb-2">
+        <span class="text-sm" style="font-weight:500">¿Tienes un archivo Excel?</span>
+        <label class="btn btn-outline btn-sm" style="cursor:pointer">
+          Importar desde Excel
+          <input type="file" id="import-excel" accept=".xlsx,.xls" style="display:none" onchange="importarExcel(event)">
+        </label>
+        <button class="btn btn-outline btn-sm" onclick="mostrarPlantilla()">Ver plantilla</button>
+      </div>
+    </div>
+
+    <!-- Paso 3: Configuración del instrumento -->
+    <div id="paso3" class="card mb-2 hidden">
+      <div class="flex justify-between items-center mb-2">
+        <div class="card-title">3. Construcción del instrumento</div>
+        <button class="btn btn-outline btn-sm" onclick="agregarCriterio()">+ Agregar criterio</button>
+      </div>
+
+      <!-- Config rúbrica / escala -->
+      <div id="config-niveles" class="hidden mb-2">
+        <div class="form-row" style="max-width:400px">
+          <div class="form-group">
+            <label>Número de niveles de logro</label>
+            <input type="number" id="d-num-niveles" min="2" max="6" value="4" oninput="actualizarNiveles()">
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Nombres de los niveles (separados por coma)</label>
+          <input type="text" id="d-nombres-niveles" value="Excelente,Bueno,Regular,Insuficiente" oninput="actualizarNiveles()">
+        </div>
+      </div>
+
+      <div id="criterios-container"></div>
+    </div>
+
+    <!-- Botón generar -->
+    <div id="btn-generar-wrap" class="hidden">
+      <button class="btn btn-accent btn-full" style="padding:1rem;font-size:1rem" onclick="generarSesion()">
+        Generar sesión y obtener código →
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== PANTALLA: DOCENTE - SESIÓN GENERADA ===== -->
+<div id="screen-sesion-creada" class="screen">
+  <div class="header">
+    <div><div class="header-logo">Eval<span>CBT</span> — Sesión creada</div></div>
+    <button class="btn btn-outline btn-sm" style="color:#fff;border-color:rgba(255,255,255,0.2)" onclick="goHome()">Inicio</button>
+  </div>
+  <div class="content">
+    <div class="session-box">
+      <p class="text-xs" style="color:rgba(255,255,255,0.5);text-transform:uppercase;letter-spacing:0.1em">Código de sesión</p>
+      <div class="session-code" id="display-codigo"></div>
+      <div class="session-url" id="display-url"></div>
+    </div>
+    <div class="flex gap-1 mb-2" style="flex-wrap:wrap">
+      <button class="btn btn-accent" onclick="copiarCodigo()">Copiar código</button>
+      <button class="btn btn-outline" onclick="copiarUrl()">Copiar enlace</button>
+      <button class="btn btn-green" onclick="irAResultados()">Ver resultados en vivo →</button>
+    </div>
+    <div class="card">
+      <div class="card-title">Detalles del instrumento</div>
+      <div id="detalles-sesion" class="text-sm" style="color:var(--ink2)"></div>
+    </div>
+    <div class="mt-2">
+      <button class="btn btn-outline" onclick="showScreen('screen-docente')">← Crear otra sesión</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== PANTALLA: DOCENTE - RESULTADOS ===== -->
+<div id="screen-resultados" class="screen">
+  <div class="header">
+    <div>
+      <div class="header-logo">Eval<span>CBT</span> — Resultados</div>
+      <div class="header-sub" id="resultados-header-sub"></div>
+    </div>
+    <button class="btn btn-outline btn-sm" style="color:#fff;border-color:rgba(255,255,255,0.2)" onclick="goHome()">Inicio</button>
+  </div>
+  <div class="content content-wide">
+    <div class="flex justify-between items-center mb-2" style="flex-wrap:wrap;gap:0.5rem">
+      <div>
+        <h2 class="section-title" id="res-titulo"></h2>
+        <p class="text-sm" id="res-meta"></p>
+      </div>
+      <div class="flex gap-1">
+        <button class="btn btn-outline btn-sm" onclick="exportarResultados()">Exportar Excel</button>
+        <button class="btn btn-accent btn-sm" onclick="recargarResultados()">↻ Actualizar</button>
+      </div>
+    </div>
+
+    <!-- Resumen -->
+    <div id="res-resumen" class="flex gap-2 mb-2" style="flex-wrap:wrap"></div>
+
+    <!-- Tabla resultados -->
+    <div class="card" style="overflow-x:auto">
+      <div id="res-tabla-wrap">
+        <div class="loading">Cargando evaluaciones...</div>
+      </div>
+    </div>
+
+    <!-- Detalle por alumno -->
+    <div id="res-detalle" class="mt-2 hidden">
+      <div class="card">
+        <div class="card-title" id="res-detalle-titulo">Detalle</div>
+        <div id="res-detalle-content"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== PANTALLA: ALUMNO - NOMBRE ===== -->
+<div id="screen-alumno-nombre" class="screen">
+  <div class="header">
+    <div>
+      <div class="header-logo">Eval<span>CBT</span></div>
+      <div class="header-sub" id="alumno-header-sesion"></div>
+    </div>
+  </div>
+  <div class="content">
+    <div class="step-indicator">
+      <div class="step done"></div>
+      <div class="step active"></div>
+      <div class="step"></div>
+    </div>
+    <h2 class="section-title">Identificación</h2>
+    <p class="section-sub" id="alumno-modalidad-texto">Completa los datos para iniciar la evaluación</p>
+    <div class="card">
+      <div class="form-group">
+        <label>Tu nombre completo</label>
+        <input type="text" id="alumno-nombre-evaluador" placeholder="Nombre del alumno que evalúa">
+      </div>
+      <div id="seccion-evaluado">
+        <div class="form-group">
+          <label>Nombre del alumno evaluado</label>
+          <input type="text" id="alumno-nombre-evaluado-0" placeholder="Nombre completo">
+        </div>
+        <div id="lista-evaluados"></div>
+        <button class="btn btn-outline btn-sm" onclick="agregarEvaluado()">+ Agregar integrante de equipo</button>
+      </div>
+      <div class="mt-2">
+        <button class="btn btn-accent btn-full" onclick="iniciarEvaluacion()">Continuar →</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== PANTALLA: ALUMNO - EVALUACIÓN ===== -->
+<div id="screen-evaluacion" class="screen">
+  <div class="header">
+    <div>
+      <div class="header-logo">Eval<span>CBT</span></div>
+      <div class="header-sub" id="eval-header-info"></div>
+    </div>
+  </div>
+  <div class="content">
+    <div class="step-indicator">
+      <div class="step done"></div>
+      <div class="step done"></div>
+      <div class="step active"></div>
+    </div>
+    <div id="eval-instrumento-container"></div>
+    <div class="mt-2 mb-2">
+      <button class="btn btn-accent btn-full" style="padding:1rem;font-size:1rem" onclick="enviarEvaluacion()">
+        Enviar evaluación ✓
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== PANTALLA: EVALUACIÓN ENVIADA ===== -->
+<div id="screen-enviado" class="screen">
+  <div class="header">
+    <div><div class="header-logo">Eval<span>CBT</span></div></div>
+  </div>
+  <div class="hero">
+    <div class="login-card" style="text-align:center">
+      <div style="font-size:3rem;margin-bottom:1rem">✅</div>
+      <h2 class="login-title">¡Evaluación enviada!</h2>
+      <p class="login-subtitle" id="enviado-msg">Tu evaluación ha sido registrada exitosamente.</p>
+      <button class="btn btn-accent btn-full mt-2" onclick="goHome()">Volver al inicio</button>
+    </div>
+  </div>
+</div>
+
+</div><!-- #app -->
+
+<!-- Toast -->
+<div id="toast" class="toast"></div>
+
+<!-- Plantilla Excel modal info -->
+<div id="modal-plantilla" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:100;align-items:center;justify-content:center">
+  <div style="background:var(--surface);border-radius:var(--radius);padding:2rem;max-width:500px;width:90%;max-height:80vh;overflow-y:auto">
+    <h3 style="font-family:'Syne',sans-serif;margin-bottom:1rem">Formato de importación Excel</h3>
+    <p class="text-sm mb-2">El archivo Excel debe tener la siguiente estructura según el tipo de instrumento:</p>
+    <div class="card mb-1">
+      <div class="card-title" style="font-size:0.85rem">Rúbrica</div>
+      <p class="text-xs">Columna A: Criterio | Columna B en adelante: un nivel por columna (primera fila = nombre del nivel, filas siguientes = descriptor)</p>
+    </div>
+    <div class="card mb-1">
+      <div class="card-title" style="font-size:0.85rem">Escala estimativa</div>
+      <p class="text-xs">Columna A: Criterio | Columna B en adelante: un nivel por columna (solo nombres de nivel en fila 1)</p>
+    </div>
+    <div class="card mb-2">
+      <div class="card-title" style="font-size:0.85rem">Lista de cotejo</div>
+      <p class="text-xs">Columna A: Criterio (una por fila). Las columnas Sí/Regular/No se generan automáticamente.</p>
+    </div>
+    <button class="btn btn-primary btn-full" onclick="cerrarModal()">Entendido</button>
+  </div>
+</div>
+
+<script>
+// ===== FIREBASE CONFIG =====
+// REEMPLAZA ESTOS VALORES CON TU CONFIGURACIÓN DE FIREBASE
+const firebaseConfig = {
+  apiKey: "TU_API_KEYAIzaSyAKKTUF5b61hYojEfXs7eGzsWR9te4sTaU",
+  authDomain: "evaluacionescbt.firebaseapp.com",
+  projectId: "evaluacionescbt",
+  storageBucket: "evaluacionescbt.firebasestorage.app",
+  messagingSenderId: "784935519684",
+  appId: "1:784935519684:web:c58cf1232efbb017835091"
+};
+
+let db;
+let firebaseOk = false;
+
+try {
+  firebase.initializeApp(firebaseConfig);
+  db = firebase.firestore();
+  firebaseOk = true;
+} catch(e) {
+  console.warn("Firebase no configurado, usando localStorage como fallback");
+}
+
+// ===== STORAGE ABSTRACTION (Firebase + localStorage fallback) =====
+const Storage = {
+  async setSesion(codigo, data) {
+    if (firebaseOk) {
+      await db.collection('sesiones').doc(codigo).set(data);
+    } else {
+      const all = JSON.parse(localStorage.getItem('evalcbt_sesiones') || '{}');
+      all[codigo] = data;
+      localStorage.setItem('evalcbt_sesiones', JSON.stringify(all));
+    }
+  },
+  async getSesion(codigo) {
+    if (firebaseOk) {
+      const doc = await db.collection('sesiones').doc(codigo).get();
+      return doc.exists ? doc.data() : null;
+    } else {
+      const all = JSON.parse(localStorage.getItem('evalcbt_sesiones') || '{}');
+      return all[codigo] || null;
+    }
+  },
+  async addEvaluacion(codigo, evalData) {
+    if (firebaseOk) {
+      await db.collection('sesiones').doc(codigo).collection('evaluaciones').add(evalData);
+    } else {
+      const key = `evalcbt_eval_${codigo}`;
+      const all = JSON.parse(localStorage.getItem(key) || '[]');
+      all.push({...evalData, id: Date.now().toString()});
+      localStorage.setItem(key, JSON.stringify(all));
+    }
+  },
+  async getEvaluaciones(codigo) {
+    if (firebaseOk) {
+      const snap = await db.collection('sesiones').doc(codigo).collection('evaluaciones').get();
+      return snap.docs.map(d => ({id: d.id, ...d.data()}));
+    } else {
+      const key = `evalcbt_eval_${codigo}`;
+      return JSON.parse(localStorage.getItem(key) || '[]');
+    }
+  }
+};
+
+// ===== STATE =====
+let appState = {
+  tipo: null,
+  criterios: [],
+  niveles: ['Excelente','Bueno','Regular','Insuficiente'],
+  sesionActual: null,
+  evaluacionActual: {},
+  evaluadoIndex: 0
+};
+
+// ===== NAVIGATION =====
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  window.scrollTo(0,0);
+}
+function goHome() { showScreen('screen-home'); }
+
+// ===== LOGIN TABS =====
+function switchLoginTab(tab) {
+  document.querySelectorAll('.tab-btn').forEach((b,i) => b.classList.toggle('active', (i===0&&tab==='alumno')||(i===1&&tab==='docente')));
+  document.getElementById('login-alumno').classList.toggle('hidden', tab!=='alumno');
+  document.getElementById('login-docente').classList.toggle('hidden', tab!=='docente');
+}
+
+// ===== ALUMNO LOGIN =====
+async function alumnoIngresarSesion() {
+  const codigo = document.getElementById('input-codigo-alumno').value.trim().toUpperCase();
+  const errEl = document.getElementById('err-alumno');
+  if (!codigo) { mostrarError(errEl, 'Ingresa el código de sesión'); return; }
+  errEl.classList.add('hidden');
+  try {
+    const sesion = await Storage.getSesion(codigo);
+    if (!sesion) { mostrarError(errEl, 'Código no encontrado. Verifica e intenta de nuevo.'); return; }
+    appState.sesionActual = {...sesion, codigo};
+    // Configurar pantalla alumno
+    document.getElementById('alumno-header-sesion').textContent = `${sesion.materia} — ${sesion.nombreInstrumento}`;
+    const modalidad = sesion.modalidad;
+    const textoMod = modalidad === 'autoevaluacion'
+      ? 'Ingresa tu nombre para comenzar la autoevaluación'
+      : 'Ingresa los nombres para la coevaluación';
+    document.getElementById('alumno-modalidad-texto').textContent = textoMod;
+    document.getElementById('seccion-evaluado').classList.toggle('hidden', modalidad === 'autoevaluacion');
+    showScreen('screen-alumno-nombre');
+  } catch(e) {
+    mostrarError(errEl, 'Error al conectar. Intenta de nuevo.');
+  }
+}
+
+// ===== DOCENTE LOGIN =====
+function docenteLogin() {
+  const pass = document.getElementById('input-pass-docente').value;
+  const errEl = document.getElementById('err-docente');
+  if (pass !== 'cbt2024') { mostrarError(errEl, 'Contraseña incorrecta'); return; }
+  errEl.classList.add('hidden');
+  resetDocente();
+  showScreen('screen-docente');
+}
+
+async function docenteVerSesion() {
+  const codigo = document.getElementById('input-codigo-docente').value.trim().toUpperCase();
+  const errEl = document.getElementById('err-docente');
+  if (!codigo) { mostrarError(errEl, 'Ingresa el código de sesión'); return; }
+  const sesion = await Storage.getSesion(codigo);
+  if (!sesion) { mostrarError(errEl, 'Código no encontrado'); return; }
+  appState.sesionActual = {...sesion, codigo};
+  cargarPantallaResultados(sesion, codigo);
+}
+
+// ===== DOCENTE - CREAR SESIÓN =====
+function resetDocente() {
+  appState.tipo = null;
+  appState.criterios = [];
+  appState.niveles = ['Excelente','Bueno','Regular','Insuficiente'];
+  document.querySelectorAll('.type-card').forEach(c => c.classList.remove('selected'));
+  document.getElementById('paso3').classList.add('hidden');
+  document.getElementById('btn-generar-wrap').classList.add('hidden');
+  document.getElementById('criterios-container').innerHTML = '';
+  document.getElementById('d-nombre-docente').value = '';
+  document.getElementById('d-materia').value = '';
+  document.getElementById('d-nombre-instrumento').value = '';
+  document.getElementById('d-num-niveles').value = 4;
+  document.getElementById('d-nombres-niveles').value = 'Excelente,Bueno,Regular,Insuficiente';
+}
+
+function selectType(tipo) {
+  appState.tipo = tipo;
+  document.querySelectorAll('.type-card').forEach(c => c.classList.remove('selected'));
+  document.getElementById('type-'+tipo).classList.add('selected');
+  document.getElementById('paso3').classList.remove('hidden');
+  document.getElementById('btn-generar-wrap').classList.remove('hidden');
+  const showNiveles = tipo === 'rubrica' || tipo === 'escala';
+  document.getElementById('config-niveles').classList.toggle('hidden', !showNiveles);
+  appState.criterios = [];
+  document.getElementById('criterios-container').innerHTML = '';
+  agregarCriterio();
+  actualizarNiveles();
+}
+
+function actualizarNiveles() {
+  const nombres = document.getElementById('d-nombres-niveles').value.split(',').map(n=>n.trim()).filter(n=>n);
+  appState.niveles = nombres;
+  renderCriterios();
+}
+
+function agregarCriterio() {
+  const id = Date.now();
+  const tipo = appState.tipo;
+  const niveles = appState.niveles;
+  const crit = { id, nombre: '', niveles: niveles.map(n => ({nombre: n, descriptor: ''})) };
+  if (tipo === 'lista') {
+    crit.niveles = [{nombre:'Sí'},{nombre:'Regular'},{nombre:'No'}];
+  }
+  appState.criterios.push(crit);
+  renderCriterios();
+}
+
+function renderCriterios() {
+  const tipo = appState.tipo;
+  const niveles = appState.niveles;
+  const container = document.getElementById('criterios-container');
+  container.innerHTML = '';
+  appState.criterios.forEach((crit, idx) => {
+    const div = document.createElement('div');
+    div.className = 'criteria-item';
+    let levelsHTML = '';
+    if (tipo === 'rubrica') {
+      levelsHTML = `<div class="levels-row">` + (niveles.map((niv, ni) => `
+        <div class="level-cell">
+          <div style="font-size:0.72rem;font-weight:600;color:var(--ink2);margin-bottom:2px">${niv}</div>
+          <textarea placeholder="Descriptor..." rows="2" oninput="updateCrit(${idx},${ni},'descriptor',this.value)">${crit.niveles[ni]?.descriptor||''}</textarea>
+        </div>`).join('')) + `</div>`;
+    } else if (tipo === 'escala') {
+      levelsHTML = `<div class="levels-row">` + (niveles.map((niv,ni) => `
+        <div class="level-cell" style="flex:0 0 auto">
+          <div style="font-size:0.72rem;font-weight:600;color:var(--ink2)">${niv}</div>
+        </div>`).join('')) + `</div>`;
+    }
+    div.innerHTML = `
+      <div class="criteria-header">
+        <span class="criteria-num">${idx+1}</span>
+        <input type="text" placeholder="Describe el criterio..." value="${crit.nombre}" oninput="updateCrit(${idx},null,'nombre',this.value)" style="flex:1">
+        ${appState.criterios.length > 1 ? `<button class="remove-btn" onclick="removeCrit(${idx})">×</button>` : ''}
+      </div>
+      ${levelsHTML}`;
+    container.appendChild(div);
+  });
+}
+
+function updateCrit(idx, nivelIdx, campo, val) {
+  if (campo === 'nombre') appState.criterios[idx].nombre = val;
+  else if (campo === 'descriptor') {
+    if (!appState.criterios[idx].niveles[nivelIdx]) appState.criterios[idx].niveles[nivelIdx] = {};
+    appState.criterios[idx].niveles[nivelIdx].descriptor = val;
+  }
+}
+
+function removeCrit(idx) {
+  appState.criterios.splice(idx, 1);
+  renderCriterios();
+}
+
+// ===== IMPORTAR EXCEL =====
+function importarExcel(event) {
+  if (!appState.tipo) { toast('Primero selecciona el tipo de instrumento'); return; }
+  const file = event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    const wb = XLSX.read(e.target.result, {type:'binary'});
+    const ws = wb.Sheets[wb.SheetNames[0]];
+    const data = XLSX.utils.sheet_to_json(ws, {header:1});
+    parsearExcel(data);
+  };
+  reader.readAsBinaryString(file);
+}
+
+function parsearExcel(data) {
+  const tipo = appState.tipo;
+  appState.criterios = [];
+  if (tipo === 'lista') {
+    data.forEach(row => {
+      if (row[0]) appState.criterios.push({id:Date.now()+Math.random(), nombre: String(row[0]), niveles:[{nombre:'Sí'},{nombre:'Regular'},{nombre:'No'}]});
+    });
+  } else if (tipo === 'escala') {
+    const niveles = data[0].slice(1).filter(n=>n).map(String);
+    appState.niveles = niveles;
+    document.getElementById('d-nombres-niveles').value = niveles.join(',');
+    for (let i=1; i<data.length; i++) {
+      if (data[i][0]) appState.criterios.push({id:Date.now()+i, nombre: String(data[i][0]), niveles: niveles.map(n=>({nombre:n}))});
+    }
+  } else {
+    const niveles = data[0].slice(1).filter(n=>n).map(String);
+    appState.niveles = niveles;
+    document.getElementById('d-nombres-niveles').value = niveles.join(',');
+    for (let i=1; i<data.length; i++) {
+      if (data[i][0]) {
+        appState.criterios.push({id:Date.now()+i, nombre: String(data[i][0]), niveles: niveles.map((n,ni)=>({nombre:n, descriptor: String(data[i][ni+1]||'')}))});
+      }
+    }
+  }
+  renderCriterios();
+  toast(`Importados ${appState.criterios.length} criterios correctamente`);
+}
+
+// ===== GENERAR SESIÓN =====
+async function generarSesion() {
+  const nombreDocente = document.getElementById('d-nombre-docente').value.trim();
+  const materia = document.getElementById('d-materia').value.trim();
+  const nombreInstrumento = document.getElementById('d-nombre-instrumento').value.trim();
+  if (!nombreDocente || !materia || !nombreInstrumento) { toast('Completa todos los campos de la sesión'); return; }
+  if (!appState.tipo) { toast('Selecciona el tipo de instrumento'); return; }
+  const critFiltrados = appState.criterios.filter(c => c.nombre.trim());
+  if (critFiltrados.length === 0) { toast('Agrega al menos un criterio'); return; }
+
+  const codigo = generarCodigo();
+  const sesion = {
+    codigo,
+    nombreDocente,
+    materia,
+    nombreInstrumento,
+    tipo: appState.tipo,
+    modalidad: document.getElementById('d-modalidad').value,
+    criterios: critFiltrados,
+    niveles: appState.niveles,
+    creadoEn: new Date().toISOString()
+  };
+  try {
+    await Storage.setSesion(codigo, sesion);
+    appState.sesionActual = sesion;
+    document.getElementById('display-codigo').textContent = codigo;
+    const url = `${window.location.origin}${window.location.pathname}?sesion=${codigo}`;
+    document.getElementById('display-url').textContent = url;
+    document.getElementById('detalles-sesion').innerHTML = `
+      <p><strong>Tipo:</strong> ${tipoLabel(sesion.tipo)}</p>
+      <p><strong>Modalidad:</strong> ${sesion.modalidad === 'autoevaluacion' ? 'Autoevaluación' : 'Coevaluación'}</p>
+      <p><strong>Criterios:</strong> ${critFiltrados.length}</p>
+      <p><strong>Docente:</strong> ${nombreDocente}</p>`;
+    showScreen('screen-sesion-creada');
+  } catch(e) {
+    toast('Error al guardar la sesión. Verifica la configuración de Firebase.');
+  }
+}
+
+function generarCodigo() {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  return Array.from({length:6}, () => chars[Math.floor(Math.random()*chars.length)]).join('');
+}
+
+function copiarCodigo() {
+  navigator.clipboard.writeText(document.getElementById('display-codigo').textContent);
+  toast('Código copiado');
+}
+function copiarUrl() {
+  const url = `${window.location.origin}${window.location.pathname}?sesion=${appState.sesionActual.codigo}`;
+  navigator.clipboard.writeText(url);
+  toast('Enlace copiado');
+}
+function irAResultados() {
+  cargarPantallaResultados(appState.sesionActual, appState.sesionActual.codigo);
+}
+
+// ===== RESULTADOS =====
+async function cargarPantallaResultados(sesion, codigo) {
+  appState.sesionActual = {...sesion, codigo};
+  document.getElementById('resultados-header-sub').textContent = `Código: ${codigo}`;
+  document.getElementById('res-titulo').textContent = sesion.nombreInstrumento;
+  document.getElementById('res-meta').textContent = `${sesion.materia} | ${sesion.nombreDocente} | ${tipoLabel(sesion.tipo)}`;
+  document.getElementById('res-detalle').classList.add('hidden');
+  showScreen('screen-resultados');
+  await renderTablaResultados(sesion, codigo);
+}
+
+async function renderTablaResultados(sesion, codigo) {
+  const wrap = document.getElementById('res-tabla-wrap');
+  wrap.innerHTML = '<div class="loading">Cargando evaluaciones...</div>';
+  let evals;
+  try { evals = await Storage.getEvaluaciones(codigo); }
+  catch(e) { wrap.innerHTML = '<p class="text-sm" style="color:var(--accent);padding:1rem">Error al cargar datos</p>'; return; }
+
+  // Resumen
+  const resEl = document.getElementById('res-resumen');
+  const total = evals.length;
+  const prom = total > 0 ? (evals.reduce((s,e)=>s+(e.calificacion||0),0)/total).toFixed(1) : '—';
+  resEl.innerHTML = `
+    <div class="card" style="flex:1;min-width:120px"><p class="text-xs" style="text-transform:uppercase;letter-spacing:.05em;color:var(--ink2)">Evaluaciones</p><p style="font-size:1.8rem;font-weight:700;font-family:'Syne',sans-serif">${total}</p></div>
+    <div class="card" style="flex:1;min-width:120px"><p class="text-xs" style="text-transform:uppercase;letter-spacing:.05em;color:var(--ink2)">Promedio grupo</p><p style="font-size:1.8rem;font-weight:700;font-family:'Syne',sans-serif">${prom}</p></div>`;
+
+  if (total === 0) { wrap.innerHTML = '<p class="text-sm" style="padding:1.5rem;color:var(--ink2)">Aún no hay evaluaciones registradas.</p>'; return; }
+
+  let html = `<table class="results-table"><thead><tr>
+    <th>#</th><th>Evaluador</th>
+    ${sesion.modalidad === 'coevaluacion' ? '<th>Evaluado</th>' : ''}
+    <th>Calificación</th><th>Fecha</th><th></th></tr></thead><tbody>`;
+  evals.forEach((ev, i) => {
+    const cal = ev.calificacion || 0;
+    const badge = cal >= 8 ? 'badge-green' : cal >= 6 ? 'badge-amber' : 'badge-red';
+    html += `<tr>
+      <td>${i+1}</td>
+      <td>${ev.nombreEvaluador}</td>
+      ${sesion.modalidad === 'coevaluacion' ? `<td>${(ev.nombresEvaluados||[]).join(', ')}</td>` : ''}
+      <td><span class="badge ${badge}">${cal.toFixed(1)}</span></td>
+      <td class="text-xs">${ev.fecha ? new Date(ev.fecha).toLocaleDateString('es-MX',{day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit'}) : '—'}</td>
+      <td><button class="btn btn-outline btn-sm" onclick="verDetalle(${i})">Ver detalle</button></td>
+    </tr>`;
+  });
+  html += '</tbody></table>';
+  wrap.innerHTML = html;
+  wrap._evals = evals;
+}
+
+async function verDetalle(idx) {
+  const wrap = document.getElementById('res-tabla-wrap');
+  const evals = wrap._evals;
+  if (!evals) return;
+  const ev = evals[idx];
+  const sesion = appState.sesionActual;
+  let html = `<div class="mb-1"><strong>Evaluador:</strong> ${ev.nombreEvaluador}`;
+  if (sesion.modalidad === 'coevaluacion') html += ` → <strong>Evaluado:</strong> ${(ev.nombresEvaluados||[]).join(', ')}`;
+  html += `</div><table class="rubrica-table" style="margin-top:.5rem"><thead><tr><th>Criterio</th><th>Respuesta</th><th>Puntaje</th></tr></thead><tbody>`;
+  (ev.respuestas||[]).forEach((r,i) => {
+    html += `<tr><td>${sesion.criterios[i]?.nombre||'Criterio '+(i+1)}</td><td>${r.respuesta}</td><td>${r.puntaje||0}</td></tr>`;
+  });
+  html += `</tbody></table><div style="margin-top:.75rem;font-weight:600">Calificación total: ${(ev.calificacion||0).toFixed(2)} / 10</div>`;
+  document.getElementById('res-detalle-titulo').textContent = `Detalle — ${ev.nombreEvaluador}`;
+  document.getElementById('res-detalle-content').innerHTML = html;
+  document.getElementById('res-detalle').classList.remove('hidden');
+  document.getElementById('res-detalle').scrollIntoView({behavior:'smooth'});
+}
+
+async function recargarResultados() {
+  await renderTablaResultados(appState.sesionActual, appState.sesionActual.codigo);
+  toast('Resultados actualizados');
+}
+
+async function exportarResultados() {
+  const sesion = appState.sesionActual;
+  let evals;
+  try { evals = await Storage.getEvaluaciones(sesion.codigo); } catch(e) { toast('Error al obtener datos'); return; }
+  const rows = [['#','Evaluador','Evaluado','Calificación','Fecha',...(sesion.criterios||[]).map(c=>c.nombre)]];
+  evals.forEach((ev,i) => {
+    rows.push([i+1, ev.nombreEvaluador, (ev.nombresEvaluados||[]).join(', '), ev.calificacion?.toFixed(2)||'', ev.fecha||'', ...(ev.respuestas||[]).map(r=>r.respuesta)]);
+  });
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), 'Resultados');
+  XLSX.writeFile(wb, `resultados_${sesion.codigo}.xlsx`);
+}
+
+// ===== ALUMNO - NOMBRE =====
+let numEvaluados = 1;
+function agregarEvaluado() {
+  numEvaluados++;
+  const div = document.createElement('div');
+  div.className = 'form-group';
+  div.innerHTML = `<label>Integrante ${numEvaluados}</label><input type="text" id="alumno-nombre-evaluado-${numEvaluados-1}" placeholder="Nombre completo">`;
+  document.getElementById('lista-evaluados').appendChild(div);
+}
+
+function iniciarEvaluacion() {
+  const nombreEval = document.getElementById('alumno-nombre-evaluador').value.trim();
+  if (!nombreEval) { toast('Ingresa tu nombre'); return; }
+  const sesion = appState.sesionActual;
+  let evaluados = [];
+  if (sesion.modalidad === 'autoevaluacion') {
+    evaluados = [nombreEval];
+  } else {
+    for (let i = 0; i < numEvaluados; i++) {
+      const el = document.getElementById(`alumno-nombre-evaluado-${i}`);
+      if (el && el.value.trim()) evaluados.push(el.value.trim());
+    }
+    if (evaluados.length === 0) { toast('Ingresa al menos un alumno evaluado'); return; }
+  }
+  appState.evaluacionActual = { nombreEvaluador: nombreEval, nombresEvaluados: evaluados, respuestas: {} };
+  renderInstrumentoEvaluacion();
+  showScreen('screen-evaluacion');
+}
+
+// ===== ALUMNO - EVALUACIÓN =====
+function renderInstrumentoEvaluacion() {
+  const sesion = appState.sesionActual;
+  document.getElementById('eval-header-info').textContent = `${sesion.materia} — ${sesion.nombreInstrumento}`;
+  const container = document.getElementById('eval-instrumento-container');
+  let html = `<div style="background:var(--ink);color:#fff;border-radius:var(--radius) var(--radius) 0 0;padding:1.25rem 1.5rem">
+    <div class="eval-title">${sesion.nombreInstrumento}</div>
+    <div class="eval-meta">${sesion.materia} | ${tipoLabel(sesion.tipo)}</div>
+  </div><div class="card" style="border-radius:0 0 var(--radius) var(--radius);border-top:none">`;
+
+  if (sesion.tipo === 'rubrica') {
+    html += `<div style="overflow-x:auto"><table class="rubrica-table"><thead><tr><th>Criterio</th>`;
+    sesion.niveles.forEach(n => html += `<th style="text-align:center">${n}</th>`);
+    html += '</tr></thead><tbody>';
+    sesion.criterios.forEach((crit, ci) => {
+      html += `<tr><td class="criteria-col">${crit.nombre}</td>`;
+      sesion.niveles.forEach((niv, ni) => {
+        const desc = crit.niveles?.[ni]?.descriptor || '';
+        html += `<td class="level-cell-eval" onclick="seleccionarNivel(${ci},${ni},'${escapeStr(niv)}')" id="cell-${ci}-${ni}">${desc}</td>`;
+      });
+      html += '</tr>';
+    });
+    html += '</tbody></table></div>';
+  } else if (sesion.tipo === 'escala') {
+    html += `<div style="overflow-x:auto"><table class="rubrica-table"><thead><tr><th>Criterio</th>`;
+    sesion.niveles.forEach(n => html += `<th style="text-align:center">${n}</th>`);
+    html += '</tr></thead><tbody>';
+    sesion.criterios.forEach((crit, ci) => {
+      html += `<tr><td class="criteria-col">${crit.nombre}</td>`;
+      sesion.niveles.forEach((niv, ni) => {
+        html += `<td class="level-cell-eval" onclick="seleccionarNivel(${ci},${ni},'${escapeStr(niv)}')" id="cell-${ci}-${ni}">◯</td>`;
+      });
+      html += '</tr>';
+    });
+    html += '</tbody></table></div>';
+  } else { // lista de cotejo
+    sesion.criterios.forEach((crit, ci) => {
+      html += `<div class="checklist-item" id="chk-${ci}">
+        <span style="flex:1;font-size:.9rem">${crit.nombre}</span>
+        <div class="check-options">
+          <span class="check-opt" onclick="seleccionarCheck(${ci},'Sí',this)" id="co-${ci}-si">Sí</span>
+          <span class="check-opt" onclick="seleccionarCheck(${ci},'Regular',this)" id="co-${ci}-regular">Regular</span>
+          <span class="check-opt" onclick="seleccionarCheck(${ci},'No',this)" id="co-${ci}-no">No</span>
+        </div>
+      </div>`;
+    });
+  }
+  html += '</div>';
+  container.innerHTML = html;
+}
+
+function seleccionarNivel(ci, ni, nombre) {
+  const sesion = appState.sesionActual;
+  const numNiveles = sesion.niveles.length;
+  // Deselect row
+  for (let i = 0; i < numNiveles; i++) {
+    const el = document.getElementById(`cell-${ci}-${i}`);
+    if (el) el.classList.remove('selected');
+  }
+  document.getElementById(`cell-${ci}-${ni}`).classList.add('selected');
+  // Puntaje: el nivel más alto (0) = 10, el más bajo = mínimo proporcional
+  const puntaje = calcPuntaje(ni, numNiveles);
+  appState.evaluacionActual.respuestas[ci] = { respuesta: nombre, puntaje, nivelIndex: ni };
+}
+
+function seleccionarCheck(ci, val, el) {
+  document.getElementById(`co-${ci}-si`).className = 'check-opt';
+  document.getElementById(`co-${ci}-regular`).className = 'check-opt';
+  document.getElementById(`co-${ci}-no`).className = 'check-opt';
+  const cls = val === 'Sí' ? 'sel-si' : val === 'Regular' ? 'sel-regular' : 'sel-no';
+  el.className = `check-opt ${cls}`;
+  const puntaje = val === 'Sí' ? 10 : val === 'Regular' ? 6 : 0;
+  appState.evaluacionActual.respuestas[ci] = { respuesta: val, puntaje };
+}
+
+function calcPuntaje(nivelIndex, totalNiveles) {
+  // Nivel 0 = 10, último nivel = 5 (todos aprobatorios en escala SEP)
+  const step = 5 / Math.max(totalNiveles - 1, 1);
+  return parseFloat((10 - nivelIndex * step).toFixed(1));
+}
+
+// ===== ENVIAR EVALUACIÓN =====
+async function enviarEvaluacion() {
+  const sesion = appState.sesionActual;
+  const respuestas = appState.evaluacionActual.respuestas;
+  const totalCrit = sesion.criterios.length;
+  if (Object.keys(respuestas).length < totalCrit) {
+    toast(`Faltan ${totalCrit - Object.keys(respuestas).length} criterio(s) por evaluar`);
+    return;
+  }
+  const sumaP = Object.values(respuestas).reduce((s,r)=>s+r.puntaje,0);
+  const calificacion = parseFloat((sumaP / totalCrit).toFixed(2));
+  const evalData = {
+    nombreEvaluador: appState.evaluacionActual.nombreEvaluador,
+    nombresEvaluados: appState.evaluacionActual.nombresEvaluados,
+    respuestas: sesion.criterios.map((_,i) => respuestas[i]||{respuesta:'—',puntaje:0}),
+    calificacion,
+    fecha: new Date().toISOString()
+  };
+  try {
+    await Storage.addEvaluacion(sesion.codigo, evalData);
+    document.getElementById('enviado-msg').textContent =
+      `Tu evaluación fue registrada. Calificación calculada: ${calificacion.toFixed(1)}/10`;
+    showScreen('screen-enviado');
+  } catch(e) {
+    toast('Error al enviar. Intenta de nuevo.');
+  }
+}
+
+// ===== HELPERS =====
+function tipoLabel(t) {
+  return t === 'rubrica' ? 'Rúbrica' : t === 'escala' ? 'Escala estimativa' : 'Lista de cotejo';
+}
+function escapeStr(s) { return String(s).replace(/'/g,"\\'"); }
+function mostrarError(el, msg) { el.textContent = msg; el.classList.remove('hidden'); }
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 3000);
+}
+function mostrarPlantilla() {
+  document.getElementById('modal-plantilla').style.display = 'flex';
+}
+function cerrarModal() {
+  document.getElementById('modal-plantilla').style.display = 'none';
+}
+
+// ===== AUTO-LOAD por URL param =====
+window.onload = function() {
+  const params = new URLSearchParams(window.location.search);
+  const sesionParam = params.get('sesion');
+  if (sesionParam) {
+    document.getElementById('input-codigo-alumno').value = sesionParam.toUpperCase();
+    alumnoIngresarSesion();
+  }
+  if (!firebaseOk) {
+    setTimeout(() => toast('⚠ Firebase no configurado — usando almacenamiento local'), 1000);
+  }
+};
+</script>
+</body>
+</html>
